@@ -5,8 +5,7 @@ import {
   Upload, Activity, Check, X, Clock,
   AlertCircle, ChevronRight, Zap
 } from 'lucide-react'
-
-const API = '/api'
+import { apiFetch } from '../utils/api'
 
 export default function Dashboard() {
   const navigate = useNavigate()
@@ -20,7 +19,7 @@ export default function Dashboard() {
 
   const fetchStatus = useCallback(async () => {
     try {
-      const res = await fetch(`${API}/campaign/status`)
+      const res = await apiFetch('/campaign/status')
       const data = await res.json()
       setStatus(data)
       if (data.feed) setFeed(data.feed)
@@ -57,9 +56,8 @@ export default function Dashboard() {
   const action = async (type) => {
     setLoading(true)
     try {
-      await fetch(`${API}/campaign/${type}`, {
+      await apiFetch(`/campaign/${type}`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ delay, randomDelay })
       })
       await fetchStatus()

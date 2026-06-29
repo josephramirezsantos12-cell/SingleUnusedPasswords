@@ -1,8 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Users, Search, RefreshCw, Trash2, Play, Mail, Phone, ShoppingCart, MapPin } from 'lucide-react'
-
-const API = '/api'
+import { apiFetch } from '../utils/api'
 
 const STATUS_COLORS = {
   Pending: { bg: 'rgba(245,158,11,0.15)', color: '#f59e0b', border: 'rgba(245,158,11,0.3)' },
@@ -20,7 +19,7 @@ export default function Recipients() {
   const fetchRecipients = async () => {
     setLoading(true)
     try {
-      const res = await fetch(`${API}/recipients`)
+      const res = await apiFetch('/recipients')
       const data = await res.json()
       setRecipients(data.recipients || [])
     } catch {}
@@ -49,7 +48,7 @@ export default function Recipients() {
     if (!window.confirm('Clear all recipients?')) return
     setClearing(true)
     try {
-      await fetch(`${API}/recipients/clear`, { method: 'POST' })
+      await apiFetch('/recipients/clear', { method: 'POST' })
       setRecipients([])
     } catch {}
     setClearing(false)

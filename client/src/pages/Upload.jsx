@@ -5,8 +5,7 @@ import {
   Mail, Phone, ShoppingCart, MapPin, Play, RefreshCw, Search, Trash2, Users,
   Image as ImageIcon, Check, X
 } from 'lucide-react'
-
-const API = '/api'
+import { apiFetch } from '../utils/api'
 
 const CSV_COLUMNS = [
   { name: 'product_name', desc: 'Product name or message content' },
@@ -47,7 +46,7 @@ export default function Upload() {
 
   // Load existing product image on mount
   useEffect(() => {
-    fetch(`${API}/product-image`)
+    apiFetch('/product-image')
       .then(r => r.json())
       .then(d => { if (d.url) setImgPreview({ url: d.url }) })
       .catch(() => {})
@@ -60,7 +59,7 @@ export default function Upload() {
     try {
       const fd = new FormData()
       fd.append('image', file)
-      const res  = await fetch(`${API}/upload-image`, { method: 'POST', body: fd })
+      const res  = await apiFetch('/upload-image', { method: 'POST', body: fd })
       const data = await res.json()
       if (res.ok) setImgPreview({ url: data.url, filename: file.name, size: file.size })
       else setImgError(data.error || 'Upload failed')
@@ -69,7 +68,7 @@ export default function Upload() {
   }
 
   const removeImage = async () => {
-    await fetch(`${API}/product-image`, { method: 'DELETE' })
+    await apiFetch('/product-image', { method: 'DELETE' })
     setImgPreview(null)
   }
 
@@ -86,11 +85,11 @@ export default function Upload() {
     try {
       const fd = new FormData()
       fd.append('csv', file)
-      const res  = await fetch(`${API}/upload-csv`, { method: 'POST', body: fd })
+      const res  = await apiFetch('/upload-csv', { method: 'POST', body: fd })
       const data = await res.json()
       if (res.ok) {
         setFileName(file.name)
-        const rRes  = await fetch(`${API}/recipients`)
+        const rRes  = await apiFetch('/recipients')
         const rData = await rRes.json()
         setRecipients(rData.recipients || [])
       } else {
@@ -116,7 +115,7 @@ export default function Upload() {
 
   const clearAll = async () => {
     if (!window.confirm('Clear all recipients?')) return
-    await fetch(`${API}/recipients/clear`, { method: 'POST' })
+    await apiFetch('/recipients/clear', { method: 'POST' })
     setRecipients(null); setFileName(''); setSearch('')
   }
 

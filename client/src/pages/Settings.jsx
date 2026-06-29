@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Settings as SettingsIcon, Key, Plus, Trash2, Eye, EyeOff, CheckCircle, AlertCircle, Wifi, WifiOff, Loader } from 'lucide-react'
-
-const API = '/api'
+import { apiFetch } from '../utils/api'
 
 export default function Settings() {
   const [keys, setKeys] = useState([])
@@ -16,7 +15,7 @@ export default function Settings() {
   const fetchKeys = async () => {
     setLoading(true)
     try {
-      const res = await fetch(`${API}/settings`)
+      const res = await apiFetch('/settings')
       const data = await res.json()
       setKeys(data.keys || [])
     } catch {}
@@ -33,9 +32,8 @@ export default function Settings() {
     setSaving(true)
     setResult(null)
     try {
-      const res = await fetch(`${API}/settings`, {
+      const res = await apiFetch('/settings', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(form),
       })
       const data = await res.json()
@@ -56,7 +54,7 @@ export default function Settings() {
   const testKey = async (id) => {
     setTestResults(r => ({ ...r, [id]: { state: 'testing' } }))
     try {
-      const res = await fetch(`${API}/settings/${id}/test`, { method: 'POST' })
+      const res = await apiFetch(`/settings/${id}/test`, { method: 'POST' })
       const data = await res.json()
       setTestResults(r => ({ ...r, [id]: data.connected
         ? { state: 'connected', storeName: data.storeName, domain: data.domain }
@@ -70,7 +68,7 @@ export default function Settings() {
   const deleteKey = async (id) => {
     if (!window.confirm('Delete this API key?')) return
     try {
-      await fetch(`${API}/settings/${id}`, { method: 'DELETE' })
+      await apiFetch(`/settings/${id}`, { method: 'DELETE' })
       fetchKeys()
     } catch {}
   }
