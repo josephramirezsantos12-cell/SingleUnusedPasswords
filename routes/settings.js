@@ -33,6 +33,30 @@ router.post("/settings", (req, res) => {
     res.json({ success: true, id: newKey.id });
 });
 
+router.post("/settings/:id/test", async (req, res) => {
+    const { id } = req.params;
+    const key = settingsStore.keys.find(k => k.id === id);
+    if (!key) return res.status(404).json({ error: "Key not found" });
+    try {
+        const axios = require("axios");
+        const api = axios.create({
+            baseURL: `https://api.bigcommerce.com/stores/${key.storeHash}`,
+            headers: {
+                "X-Auth-Token": key.accessToken,
+                "X-Auth-Client": key.clientId || "",
+                "Accept": "application/json",
+                "Content-Type": "application/json",
+            },
+            timeout: 8000,
+        });
+        const r = await api.get("/v2/store");
+        res.json({ connected: true, storeName: r.data.name, domain: r.data.domain });
+    } catch (err) {
+        const msg = err.response?.data?.title || err.response?.statusText || err.message || "Connection failed";
+        res.json({ connected: false, error: msg });
+    }
+});
+
 router.delete("/settings/:id", (req, res) => {
     const { id } = req.params;
     const idx = settingsStore.keys.findIndex(k => k.id === id);

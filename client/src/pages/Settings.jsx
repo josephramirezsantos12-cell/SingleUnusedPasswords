@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Settings as SettingsIcon, Key, Plus, Trash2, Eye, EyeOff, CheckCircle, AlertCircle } from 'lucide-react'
+import { Settings as SettingsIcon, Key, Plus, Trash2, Eye, EyeOff, CheckCircle, AlertCircle, Wifi, WifiOff, Loader } from 'lucide-react'
 
 const API = '/api'
 
@@ -11,6 +11,7 @@ export default function Settings() {
   const [result, setResult] = useState(null)
   const [form, setForm] = useState({ storeHash: '', accessToken: '', clientId: '', label: '' })
   const [revealed, setRevealed] = useState({})
+  const [testResults, setTestResults] = useState({})
 
   const fetchKeys = async () => {
     setLoading(true)
@@ -50,6 +51,20 @@ export default function Settings() {
       setResult({ type: 'error', message: 'Server error — could not save' })
     }
     setSaving(false)
+  }
+
+  const testKey = async (id) => {
+    setTestResults(r => ({ ...r, [id]: { state: 'testing' } }))
+    try {
+      const res = await fetch(`${API}/settings/${id}/test`, { method: 'POST' })
+      const data = await res.json()
+      setTestResults(r => ({ ...r, [id]: data.connected
+        ? { state: 'connected', storeName: data.storeName, domain: data.domain }
+        : { state: 'failed', error: data.error }
+      }))
+    } catch {
+      setTestResults(r => ({ ...r, [id]: { state: 'failed', error: 'Network error' } }))
+    }
   }
 
   const deleteKey = async (id) => {
@@ -281,23 +296,65 @@ export default function Settings() {
                   </div>
                 </div>
               </div>
-              <button
-                onClick={() => deleteKey(key.id)}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: 6,
-                  padding: '7px 14px',
-                  background: 'rgba(239,68,68,0.08)',
-                  border: '1px solid rgba(239,68,68,0.2)',
-                  borderRadius: 8, color: '#ef4444', fontSize: 12,
-                }}
-              >
-                <Trash2 size={13} />
-                Delete
-              </button>
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8, flexShrink: 0 }}>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  {/* Test Button */}
+                  <button
+                    onClick={() => testKey(key.id)}
+                    disabled={testResults[key.id]?.state === 'testing'}
+                    style={{
+                      display: 'flex', alignItems: 'center', gap: 6,
+                      padding: '7px 14px',
+                      background: 'rgba(124,90,243,0.1)',
+                      border: '1px solid rgba(124,90,243,0.3)',
+                      borderRadius: 8, color: 'var(--purple-light)', fontSize: 12, fontWeight: 500,
+                      opacity: testResults[key.id]?.state === 'testing' ? 0.7 : 1,
+                    }}
+                  >
+                    {testResults[key.id]?.state === 'testing'
+                      ? <><Loader size={12} style={{ animation: 'spin 0.8s linear infinite' }} /> Testing...</>
+                      : <><Wifi size={12} /> Test</>
+                    }
+                  </button>
+                  <button
+                    onClick={() => deleteKey(key.id)}
+                    style={{
+                      display: 'flex', alignItems: 'center', gap: 6,
+                      padding: '7px 14px',
+                      background: 'rgba(239,68,68,0.08)',
+                      border: '1px solid rgba(239,68,68,0.2)',
+                      borderRadius: 8, color: '#ef4444', fontSize: 12,
+                    }}
+                  >
+                    <Trash2 size={13} />
+                    Delete
+                  </button>
+                </div>
+
+                {/* Test Result Badge */}
+                {testResults[key.id] && testResults[key.id].state !== 'testing' && (
+                  <div style={{
+                    display: 'flex', alignItems: 'center', gap: 6,
+                    padding: '5px 12px',
+                    borderRadius: 20,
+                    fontSize: 11, fontWeight: 600,
+                    ...(testResults[key.id].state === 'connected'
+                      ? { background: 'rgba(34,197,94,0.12)', border: '1px solid rgba(34,197,94,0.35)', color: '#4ade80' }
+                      : { background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.35)', color: '#fca5a5' }
+                    )
+                  }}>
+                    {testResults[key.id].state === 'connected'
+                      ? <><CheckCircle size={11} /> Connected{testResults[key.id].storeName ? ` · ${testResults[key.id].storeName}` : ''}</>
+                      : <><WifiOff size={11} /> Not Connected{testResults[key.id].error ? ` · ${testResults[key.id].error}` : ''}</>
+                    }
+                  </div>
+                )}
+              </div>
             </div>
           ))}
         </div>
       )}
+      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
     </div>
   )
 }
