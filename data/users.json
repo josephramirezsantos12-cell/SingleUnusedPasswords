@@ -5,5 +5,12 @@
     "password": "$2b$10$cgDr3wrPtIIA2LQ7y03pS.kFZKbxFNeYUroSt9ndOxFmirpaUEewC",
     "role": "admin",
     "createdAt": "2026-06-29T16:41:15.806Z"
+  },
+  {
+    "id": "0a4db403-61a8-40b1-bb05-320404b17475",
+    "username": "1001",
+    "password": "$2b$10$PxICg6e1MzST9DEIyBTBC.JdC6uHMHW57hw2N/RgE2js1aOUD4IMC",
+    "role": "user",
+    "createdAt": "2026-06-29T16:42:35.690Z"
   }
 ]
