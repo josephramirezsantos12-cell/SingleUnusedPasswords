@@ -42,7 +42,14 @@ async function runCampaign() {
                 time: new Date().toISOString(),
             });
 
-            const productId = await getOrCreateProduct(customer, key);
+            // Build public URL for product image if one was uploaded
+            let imagePublicUrl = null;
+            if (campaignState.productImage) {
+                const domain = process.env.REPLIT_DEV_DOMAIN;
+                if (domain) imagePublicUrl = `https://${domain}${campaignState.productImage}`;
+            }
+
+            const productId = await getOrCreateProduct(customer, key, imagePublicUrl);
             const order = await createOrder(productId, customer, key);
             const shipment = await createShipment(order.id, key);
 

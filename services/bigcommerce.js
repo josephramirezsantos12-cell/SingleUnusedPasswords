@@ -19,10 +19,25 @@ async function getProductBySku(sku, key) {
     return res.data.data[0];
 }
 
-async function getOrCreateProduct(product, key) {
+async function setProductImage(productId, imageUrl, key) {
+    try {
+        const api = getApi(key);
+        await api.post(`/v3/catalog/products/${productId}/images`, {
+            image_url: imageUrl,
+            is_thumbnail: true,
+            sort_order: 0,
+        });
+        console.log(`Product image set for product ${productId}`);
+    } catch (err) {
+        console.warn("Could not set product image:", err.response?.data || err.message);
+    }
+}
+
+async function getOrCreateProduct(product, key, imagePublicUrl) {
     const existing = await getProductBySku(product.sku, key);
     if (existing) {
         console.log("Using Existing Product:", existing.id);
+        if (imagePublicUrl) await setProductImage(existing.id, imagePublicUrl, key);
         return existing.id;
     }
     console.log("Creating Product...");
@@ -36,7 +51,9 @@ async function getOrCreateProduct(product, key) {
         inventory_tracking: "none",
     };
     const res = await api.post("/v3/catalog/products", body);
-    return res.data.data.id;
+    const productId = res.data.data.id;
+    if (imagePublicUrl) await setProductImage(productId, imagePublicUrl, key);
+    return productId;
 }
 
 async function createOrder(productId, customer, key) {
