@@ -29,8 +29,23 @@ export default function Dashboard() {
 
   useEffect(() => {
     fetchStatus()
+
+    // Poll every 1.5s normally
     pollRef.current = setInterval(fetchStatus, 1500)
-    return () => clearInterval(pollRef.current)
+
+    // Page Visibility API — fetch immediately when tab becomes active again
+    // (browsers throttle setInterval in background tabs, but the server keeps running)
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        fetchStatus()
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+
+    return () => {
+      clearInterval(pollRef.current)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
   }, [fetchStatus])
 
   useEffect(() => {

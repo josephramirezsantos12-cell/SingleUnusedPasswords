@@ -59,6 +59,23 @@ async function runCampaign() {
                 time: new Date().toISOString(),
             });
         } catch (err) {
+            const status = err.response?.status;
+
+            // Immediately stop campaign if API credentials are invalid/expired
+            if (status === 401 || status === 403) {
+                customer._status = "Failed";
+                campaignState.failed++;
+                campaignState.remaining = Math.max(0, campaignState.remaining - 1);
+                campaignState.state = "stopped";
+                campaignState.stopped = true;
+                campaignState.feed.push({
+                    type: "error",
+                    message: `🔑 API credentials rejected (${status}) — campaign stopped immediately. Re-check your API key in Settings.`,
+                    time: new Date().toISOString(),
+                });
+                return; // exit runCampaign entirely
+            }
+
             customer._status = "Failed";
             campaignState.failed++;
             campaignState.remaining = Math.max(0, campaignState.remaining - 1);
