@@ -1,8 +1,9 @@
-import { useState, useRef, useCallback } from 'react'
+import { useState, useRef, useCallback, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Upload as UploadIcon, FileText, Download, XCircle,
-  Mail, Phone, ShoppingCart, MapPin, Play, RefreshCw, Search, Trash2, Users
+  Mail, Phone, ShoppingCart, MapPin, Play, RefreshCw, Search, Trash2, Users,
+  Image as ImageIcon, Check, X
 } from 'lucide-react'
 
 const API = '/api'
@@ -31,12 +32,52 @@ const STATUS_STYLE = {
 export default function Upload() {
   const navigate  = useNavigate()
   const fileRef   = useRef(null)
-  const [dragging,   setDragging]   = useState(false)
-  const [uploading,  setUploading]  = useState(false)
-  const [error,      setError]      = useState(null)
-  const [recipients, setRecipients] = useState(null)   // null = not uploaded yet
-  const [fileName,   setFileName]   = useState('')
-  const [search,     setSearch]     = useState('')
+  const imgRef    = useRef(null)
+  const [dragging,    setDragging]    = useState(false)
+  const [uploading,   setUploading]   = useState(false)
+  const [error,       setError]       = useState(null)
+  const [recipients,  setRecipients]  = useState(null)
+  const [fileName,    setFileName]    = useState('')
+  const [search,      setSearch]      = useState('')
+  // image
+  const [imgDragging,  setImgDragging]  = useState(false)
+  const [imgUploading, setImgUploading] = useState(false)
+  const [imgPreview,   setImgPreview]   = useState(null)   // { url, filename, size }
+  const [imgError,     setImgError]     = useState(null)
+
+  // Load existing product image on mount
+  useEffect(() => {
+    fetch(`${API}/product-image`)
+      .then(r => r.json())
+      .then(d => { if (d.url) setImgPreview({ url: d.url }) })
+      .catch(() => {})
+  }, [])
+
+  const handleImageFile = async (file) => {
+    if (!file || !file.type.startsWith('image/')) { setImgError('Only image files (JPG, PNG, GIF, WebP) allowed.'); return }
+    if (file.size > 10 * 1024 * 1024) { setImgError('Image must be under 10 MB.'); return }
+    setImgUploading(true); setImgError(null)
+    try {
+      const fd = new FormData()
+      fd.append('image', file)
+      const res  = await fetch(`${API}/upload-image`, { method: 'POST', body: fd })
+      const data = await res.json()
+      if (res.ok) setImgPreview({ url: data.url, filename: file.name, size: file.size })
+      else setImgError(data.error || 'Upload failed')
+    } catch { setImgError('Upload failed — server error') }
+    setImgUploading(false)
+  }
+
+  const removeImage = async () => {
+    await fetch(`${API}/product-image`, { method: 'DELETE' })
+    setImgPreview(null)
+  }
+
+  const onImgDrop     = (e) => { e.preventDefault(); setImgDragging(false); const f = e.dataTransfer.files[0]; if (f) handleImageFile(f) }
+  const onImgDragOver = (e) => { e.preventDefault(); setImgDragging(true) }
+  const onImgDragLeave = () => setImgDragging(false)
+
+  const fmtSize = (bytes) => bytes > 1024*1024 ? `${(bytes/1024/1024).toFixed(1)} MB` : `${Math.round(bytes/1024)} KB`
 
   /* ── upload ── */
   const handleFile = async (file) => {
@@ -353,6 +394,158 @@ export default function Upload() {
           </div>
         </div>
       )}
+
+      {/* ── Product Image Upload Section ── */}
+      <div style={{
+        background: 'var(--bg-card)', border: '1px solid var(--border)',
+        borderRadius: 14, overflow: 'hidden', marginBottom: 16,
+      }}>
+        {/* Section header */}
+        <div style={{
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          padding: '14px 20px', borderBottom: '1px solid var(--border)',
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div style={{
+              width: 32, height: 32, borderRadius: 8,
+              background: 'rgba(124,90,243,0.15)', border: '1px solid rgba(124,90,243,0.3)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+            }}>
+              <ImageIcon size={15} color="var(--purple-light)" />
+            </div>
+            <div>
+              <div style={{ fontWeight: 600, fontSize: 14 }}>Product Image</div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 1 }}>
+                Upload an image to attach with orders (JPG, PNG, GIF, WebP · max 10 MB)
+              </div>
+            </div>
+          </div>
+          {imgPreview && (
+            <span style={{
+              fontSize: 11, fontWeight: 600, color: '#22c55e',
+              background: 'rgba(34,197,94,0.12)', border: '1px solid rgba(34,197,94,0.3)',
+              borderRadius: 20, padding: '3px 10px',
+              display: 'flex', alignItems: 'center', gap: 5,
+            }}>
+              <Check size={11} /> Uploaded
+            </span>
+          )}
+        </div>
+
+        <div style={{ padding: 20 }}>
+          {/* Error */}
+          {imgError && (
+            <div style={{
+              display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14,
+              padding: '9px 14px', borderRadius: 8,
+              background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.3)',
+            }}>
+              <XCircle size={14} color="var(--red)" />
+              <span style={{ fontSize: 12.5, color: '#fca5a5' }}>{imgError}</span>
+            </div>
+          )}
+
+          {imgPreview ? (
+            /* Preview */
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 20 }}>
+              <div style={{
+                width: 140, height: 140, borderRadius: 12, overflow: 'hidden',
+                border: '1px solid var(--border)', flexShrink: 0,
+                background: 'var(--bg-card2)',
+              }}>
+                <img
+                  src={imgPreview.url}
+                  alt="Product"
+                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                />
+              </div>
+              <div style={{ flex: 1 }}>
+                {imgPreview.filename && (
+                  <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 4 }}>
+                    {imgPreview.filename}
+                  </div>
+                )}
+                {imgPreview.size && (
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 16 }}>
+                    {fmtSize(imgPreview.size)}
+                  </div>
+                )}
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button
+                    onClick={() => imgRef.current?.click()}
+                    style={{
+                      display: 'flex', alignItems: 'center', gap: 6,
+                      padding: '7px 14px',
+                      background: 'rgba(124,90,243,0.12)', border: '1px solid rgba(124,90,243,0.3)',
+                      borderRadius: 8, color: 'var(--purple-light)', fontSize: 12, fontWeight: 500,
+                    }}
+                  >
+                    <RefreshCw size={12} /> Replace Image
+                  </button>
+                  <button
+                    onClick={removeImage}
+                    style={{
+                      display: 'flex', alignItems: 'center', gap: 6,
+                      padding: '7px 14px',
+                      background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.28)',
+                      borderRadius: 8, color: '#ef4444', fontSize: 12, fontWeight: 500,
+                    }}
+                  >
+                    <X size={12} /> Remove
+                  </button>
+                </div>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 12 }}>
+                  This image will be used for all orders in the campaign.
+                </div>
+              </div>
+            </div>
+          ) : (
+            /* Drop Zone */
+            <div
+              onDrop={onImgDrop} onDragOver={onImgDragOver} onDragLeave={onImgDragLeave}
+              onClick={() => !imgUploading && imgRef.current?.click()}
+              style={{
+                border: `2px dashed ${imgDragging ? 'var(--purple)' : 'var(--border-light)'}`,
+                borderRadius: 12, padding: '36px 24px',
+                display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+                cursor: imgUploading ? 'wait' : 'pointer',
+                background: imgDragging ? 'rgba(124,90,243,0.06)' : 'rgba(255,255,255,0.02)',
+                transition: 'all 0.2s', gap: 10, textAlign: 'center',
+              }}
+            >
+              <div style={{
+                width: 52, height: 52, borderRadius: 12,
+                background: imgDragging ? 'rgba(124,90,243,0.22)' : 'rgba(124,90,243,0.1)',
+                border: '1px solid rgba(124,90,243,0.28)',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                transition: 'all 0.2s',
+              }}>
+                {imgUploading
+                  ? <div style={{ width: 20, height: 20, border: '2px solid var(--purple)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
+                  : <ImageIcon size={22} color="var(--purple-light)" strokeWidth={1.5} />
+                }
+              </div>
+              <div>
+                <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 3 }}>
+                  {imgUploading ? 'Uploading image...' : 'Drop product image here'}
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                  {imgUploading ? 'Please wait' : 'or click to browse'}
+                </div>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 5 }}>
+                  JPG · PNG · GIF · WebP · max 10 MB
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Hidden image input */}
+          <input
+            ref={imgRef} type="file" accept="image/*" style={{ display: 'none' }}
+            onChange={e => { const f = e.target.files[0]; if (f) handleImageFile(f); e.target.value = '' }}
+          />
+        </div>
+      </div>
 
       {/* ── CSV Format Reference (always visible) ── */}
       <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 14, overflow: 'hidden' }}>

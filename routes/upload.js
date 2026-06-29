@@ -5,6 +5,7 @@ const path = require("path");
 const fs = require("fs-extra");
 const csv = require("csv-parser");
 
+// CSV storage
 const storage = multer.diskStorage({
     destination: (req, file, cb) => cb(null, path.join(__dirname, "..")),
     filename: (req, file, cb) => cb(null, "customers.csv"),
@@ -14,6 +15,27 @@ const upload = multer({ storage, fileFilter: (req, file, cb) => {
     if (!file.originalname.endsWith(".csv")) return cb(new Error("Only CSV files allowed"));
     cb(null, true);
 }});
+
+// Image storage
+const UPLOADS_DIR = path.join(__dirname, "..", "uploads");
+fs.ensureDirSync(UPLOADS_DIR);
+
+const imgStorage = multer.diskStorage({
+    destination: (req, file, cb) => cb(null, UPLOADS_DIR),
+    filename: (req, file, cb) => {
+        const ext = path.extname(file.originalname).toLowerCase();
+        cb(null, `product_image${ext}`);
+    },
+});
+
+const imgUpload = multer({
+    storage: imgStorage,
+    limits: { fileSize: 10 * 1024 * 1024 }, // 10 MB
+    fileFilter: (req, file, cb) => {
+        if (!file.mimetype.startsWith("image/")) return cb(new Error("Only image files allowed"));
+        cb(null, true);
+    },
+});
 
 router.post("/upload-csv", upload.single("csv"), async (req, res) => {
     try {
@@ -55,5 +77,31 @@ function readCSVWithStatus(filePath) {
             .on("error", reject);
     });
 }
+
+// Upload product image
+router.post("/upload-image", imgUpload.single("image"), (req, res) => {
+    if (!req.file) return res.status(400).json({ error: "No image uploaded" });
+    const url = `/uploads/${req.file.filename}`;
+    const { campaignState } = require("../state");
+    campaignState.productImage = url;
+    res.json({ success: true, url, filename: req.file.filename, size: req.file.size });
+});
+
+// Get current product image info
+router.get("/product-image", (req, res) => {
+    const { campaignState } = require("../state");
+    res.json({ url: campaignState.productImage || null });
+});
+
+// Delete product image
+router.delete("/product-image", (req, res) => {
+    const { campaignState } = require("../state");
+    if (campaignState.productImage) {
+        const filePath = path.join(UPLOADS_DIR, path.basename(campaignState.productImage));
+        fs.remove(filePath).catch(() => {});
+        campaignState.productImage = null;
+    }
+    res.json({ success: true });
+});
 
 module.exports = router;
